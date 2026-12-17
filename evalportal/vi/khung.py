@@ -54,7 +54,7 @@ VI = {
     "Reasoning effort": "Mức suy luận",
     "Not sent": "Không gửi",
     "Optional. A model that does not support it may ignore it without an error.": "Không bắt buộc. Model không hỗ trợ có thể bỏ qua mà không báo lỗi.",
-    "New runs then send case text to this router. Get agreement from the tech lead and Foundation before running a real Exam through it.": "Khi đó các run mới gửi nội dung câu tới router này. Cần tech lead và Foundation đồng ý trước khi chạy Exam thật qua router.",
+    "New runs then send case text to this router. Get the tech lead's agreement before running a real Exam through it.": "Khi đó các run mới gửi nội dung câu tới router này. Cần tech lead đồng ý trước khi chạy Exam thật qua router.",
     "Connection": "Kết nối",
     "Testing…": "Đang kiểm tra…",
     "Sends one fixed sentence with the saved settings. No case content.": "Gửi một câu cố định với cấu hình đã lưu. Không gửi nội dung câu nào.",

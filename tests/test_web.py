@@ -909,7 +909,7 @@ class Guidance(Portal):
         self.review_all_needed(client, run_id, "Fail")
         page = client.get(f"/runs/{run_id}").data.decode()
         self.assertIn("team target ≥ 85%", page)
-        self.assertIn("Team targets, not client commitments", page)
+        self.assertIn("Team targets, not commitments", page)
         safety = self.start(client, version, set="Safety")
         self.review_all_needed(client, safety)
         self.assertNotIn("team target", client.get(f"/runs/{safety}").data.decode())

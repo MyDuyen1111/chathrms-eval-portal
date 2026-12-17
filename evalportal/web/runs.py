@@ -191,7 +191,7 @@ def _report_context(rows):
 
 
 def _text_cell(ws, row, column, value):
-    # Forced to text: a question like "=HYPERLINK(...)" must stay a string when Foundation opens the file.
+    # Forced to text: a question like "=HYPERLINK(...)" must stay a string when someone opens the file.
     cell = ws.cell(row=row, column=column)
     cell.value = value
     cell.data_type = "s"

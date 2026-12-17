@@ -1,6 +1,6 @@
 """The real judge: grades one answer at a time through the router saved on the Judge page (handbook §3.1 to §3.5).
 
-Foundation can read these prompts (§8.2). The version is a hash of them plus the model, so two runs
+Anyone checking the numbers can read these prompts (§8.2). The version is a hash of them plus the model, so two runs
 compare only when the same words went to the same model (§6.1).
 """
 import hashlib

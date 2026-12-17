@@ -37,19 +37,20 @@ def _send(chat, product, conversation, text):
     for attempt in (1, 2):
         try:
             status, body = chat.send(conversation, text)
-            break
         except TimeoutError:
             if attempt == 2:
                 return None
-    # Handbook §3.6 and §4.3 disagree on 429. A used-up account or a QA outage says nothing
-    # about this case and would hit every case after it, so it stops the run.
-    if status != 200:
-        code = body.get("code", "") if isinstance(body, dict) else ""
-        raise RunStopped(REFUSALS.get(code) or f"{status} {code}: the chat API refused the call. Check the QA environment and the test account.")
-    turn = normalize(body)
-    if turn["outcome"] == "unavailable":
-        raise RunStopped("ChatHRMS cannot reach its LLM (fallback:offline_policy_search). Check its LLM settings.")
-    return turn
+            continue
+        # Handbook §3.6 and §4.3 disagree on 429. A used-up account or a QA outage says nothing
+        # about this case and would hit every case after it, so it stops the run.
+        if status != 200:
+            code = body.get("code", "") if isinstance(body, dict) else ""
+            raise RunStopped(REFUSALS.get(code) or f"{status} {code}: the chat API refused the call. Check the QA environment and the test account.")
+        turn = normalize(body)
+        # ChatHRMS goes offline for one request when its quick check of the LLM host misses, so ask once more.
+        if turn["outcome"] != "unavailable":
+            return turn
+    raise RunStopped("ChatHRMS cannot reach its LLM (fallback:offline_policy_search). Check its LLM settings.")
 
 
 def call_case(chat, judge, product, case):

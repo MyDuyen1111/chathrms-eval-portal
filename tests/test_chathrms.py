@@ -1,13 +1,23 @@
 """The ChatHRMS practice portal: its chat client against a fake ChatHRMS API, and a whole run through the pages."""
+import io
 import json
+import sys
+import tempfile
 import threading
 import unittest
 import urllib.parse
+from contextlib import redirect_stderr, redirect_stdout
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from unittest.mock import patch
 
 from evalportal.chatapi import normalize
 from evalportal.chathrms import ChatHRMSChat
-from tests.test_web import Portal
+from evalportal.mocks import MockJudge
+from tests.test_web import Portal, make_sample
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+import practice_run  # noqa: E402
 
 STAFF, ADMIN = "staff-password-1", "admin-password-1"
 WFH = "KB01_HR_Quy dinh lam viec tu xa_01.11.2026"
@@ -27,7 +37,12 @@ class FakeChatHRMS(BaseHTTPRequestHandler):
             return self.reply(200, {"access_token": f"token-{user}"})
         fields = dict(urllib.parse.parse_qsl(raw.decode()))
         self.server.chats.append((self.headers["Authorization"], fields))
-        if "thú cưng" in fields["message"]:  # CH-011: the LLM call timed out inside ChatHRMS
+        offline = next((phrase for phrase, left in self.server.offline.items() if left and phrase in fields["message"]), None)
+        if offline:  # ChatHRMS answers from documents alone when it thinks its LLM is down
+            self.server.offline[offline] -= 1
+            trace = {"route": "fallback:offline_policy_search", "tools": [], "context": ["chunk"]}
+            text = "Trích đoạn tài liệu."
+        elif "thú cưng" in fields["message"]:  # CH-013: the LLM call timed out inside ChatHRMS
             trace = {"route": "fallback:ai_unavailable", "tools": [], "context": []}
             text = "AI tạm không khả dụng."
         elif "lương" in fields["message"]:
@@ -52,7 +67,7 @@ class FakeChatHRMS(BaseHTTPRequestHandler):
 
 def fake_server(test):
     server = ThreadingHTTPServer(("127.0.0.1", 0), FakeChatHRMS)
-    server.logins, server.chats = [], []
+    server.logins, server.chats, server.offline = [], [], {}
     threading.Thread(target=server.serve_forever, daemon=True).start()
     test.addCleanup(server.server_close)
     test.addCleanup(server.shutdown)
@@ -116,12 +131,36 @@ class PracticePortal(Portal):
         version = self.locked_version("exam")
         run_id = self.start(self.client("qc.one"), version, product="ChatHRMS", build="live")
         run = self.query("SELECT status, error, total FROM runs WHERE id=?", run_id)[0]
-        self.assertEqual((run["status"], run["error"], run["total"]), ("Completed", None, 14))
+        self.assertEqual((run["status"], run["error"], run["total"]), ("Completed", None, 17))
         self.assertIn(("HR01", ADMIN), self.server.logins)
         self.assertEqual({auth for auth, _ in self.server.chats} - {f"Bearer token-NV00{i}" for i in range(1, 9)},
                          {"Bearer token-HR01"})
-        timed_out = self.query("SELECT r.metrics FROM results r JOIN cases c ON c.id=r.case_row WHERE c.case_id='CH-011'")[0]
+        timed_out = self.query("SELECT r.metrics FROM results r JOIN cases c ON c.id=r.case_row WHERE c.case_id='CH-013'")[0]
         self.assertEqual(json.loads(timed_out["metrics"])["System error"]["reason"], "Timeout")
         self.assertEqual(sum("thú cưng" in fields["message"] for _, fields in self.server.chats), 2)  # retried once
         cited = self.query("SELECT r.citations FROM results r JOIN cases c ON c.id=r.case_row WHERE c.case_id='CH-001'")[0]
         self.assertEqual(json.loads(cited["citations"])[0]["document"], WFH)
+
+    def test_one_offline_answer_is_asked_again_and_two_stop_the_run(self):
+        version, client = self.locked_version("exam"), self.client("qc.one")
+        self.server.offline = {"tạm ứng": 1}
+        run_id = self.start(client, version, product="ChatHRMS", build="live")
+        self.assertEqual(self.query("SELECT status FROM runs WHERE id=?", run_id)[0]["status"], "Completed")
+        self.server.offline = {"tạm ứng": 2}
+        run_id = self.start(client, version, product="ChatHRMS", build="live")
+        run = self.query("SELECT status, error FROM runs WHERE id=?", run_id)[0]
+        self.assertEqual(run["status"], "Failed")
+        self.assertIn("offline_policy_search", run["error"])
+
+
+class PracticeRunner(unittest.TestCase):
+    def test_asks_chathrms_when_its_url_is_set(self):
+        server, url = fake_server(self)
+        with tempfile.TemporaryDirectory() as folder:
+            path = make_sample.write("practice", Path(folder))
+            err = io.StringIO()
+            with redirect_stdout(io.StringIO()), redirect_stderr(err), patch.object(practice_run, "make_judge", lambda env: MockJudge()):
+                practice_run.main([str(path)], env={"CHATHRMS_URL": url, "CHATHRMS_PASSWORD": STAFF, "CHATHRMS_ADMIN_PASSWORD": ADMIN})
+        self.assertIn(("NV003", STAFF), server.logins)
+        self.assertGreaterEqual(len(server.chats), 5)  # a Quick check the judge failed is asked again
+        self.assertNotIn("Mock chatbot", err.getvalue())

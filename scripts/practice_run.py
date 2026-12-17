@@ -4,6 +4,7 @@
 
 It reads only the practice file and never opens the portal's database, which holds the Exam. A file with an Exam row is refused.
 Judge settings come from JUDGE_ENDPOINT, JUDGE_API_KEY, JUDGE_MODEL and optional JUDGE_EFFORT; without them it uses the mock judge.
+The chatbot is ChatHRMS when CHATHRMS_URL is set (with CHATHRMS_PASSWORD, CHATHRMS_ADMIN_PASSWORD, CHATHRMS_BUILD), MockChat otherwise.
 Exit code: 0 every Quick check passed, 1 a Quick check failed, 2 it could not run. Practice cases may fail (§1.2).
 """
 import argparse
@@ -15,6 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from evalportal import judgeconfig  # noqa: E402
+from evalportal.chathrms import ChatHRMSChat  # noqa: E402
 from evalportal.evalset import PRACTICE_FILE_SETS, read_workbook  # noqa: E402
 from evalportal.judge import RouterJudge  # noqa: E402
 from evalportal.mocks import MockChat, MockJudge  # noqa: E402
@@ -68,7 +70,9 @@ def main(argv=None, env=os.environ, chat=None):
     if not cases:  # exit 0 here would read as "Quick checks passed" with nothing checked
         print(f"The file has no {args.set} cases.", file=sys.stderr)
         return 2
-    # shortcut: only MockChat for now, so results only exercise the runner; pass ChatHRMSChat here to run against the real bot.
+    if chat is None and env.get("CHATHRMS_URL"):
+        chat = ChatHRMSChat(env["CHATHRMS_URL"], (env.get("CHATHRMS_PASSWORD"), env.get("CHATHRMS_ADMIN_PASSWORD")),
+                            build=env.get("CHATHRMS_BUILD", "live"))
     if chat is None:
         print("Mock chatbot: answers are not real, so a pass here says nothing about a build.", file=sys.stderr)
         chat = MockChat()

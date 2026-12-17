@@ -13,7 +13,7 @@
   <div><small>Required rules</small><b>{{ summary.rules['Required rules']|rate if summary.complete else '—' }}</b><em>{% if summary.complete %}<a href="#rules">{{ t("see breakdown") }}</a>{% else %}{{ t("after review") }}{% endif %}</em>{% if rules_missed %}<span class="goal"><span class="b bad">Missed</span> {{ t("{n} rule target", n=rules_missed) if rules_missed == 1 else t("{n} rule targets", n=rules_missed) }}</span>{% endif %}</div>
   {% endif %}
 </div>
-{% if targets %}<p class="hint">{{ t("Team targets, not client commitments. Levels with Foundation are agreed after baseline; do not send these to the client before that.") }}</p>{% endif %}
+{% if targets %}<p class="hint">{{ t("Team targets, not commitments: the levels are agreed after baseline.") }}</p>{% endif %}
 
 {% if not is_dry %}
   {% if summary.complete %}

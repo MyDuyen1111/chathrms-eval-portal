@@ -27,8 +27,8 @@ VI = {
     "see breakdown": "xem chi tiết",
     "{n} rule target": "{n} mục tiêu luật",
     "{n} rule targets": "{n} mục tiêu luật",
-    "Team targets, not client commitments. Levels with Foundation are agreed after baseline; do not send these to the client before that.":
-        "Đây là mục tiêu nội bộ của nhóm, không phải cam kết với khách. Mức với Foundation chỉ chốt sau baseline; trước đó không gửi các mục tiêu này cho khách.",
+    "Team targets, not commitments: the levels are agreed after baseline.":
+        "Đây là mục tiêu nội bộ của nhóm, không phải cam kết: các mức chỉ chốt sau baseline.",
     "Review complete: {done} / {total}.": "Đã review xong: {done} / {total}.",
     "False pass (independent)": "False pass (Independent 50)",
     "Disagreement rate (random 15)": "Disagreement rate (Random 15)",

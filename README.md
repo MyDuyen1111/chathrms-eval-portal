@@ -13,16 +13,18 @@ Judge thật có sẵn nhưng mặc định tắt, Administrator bật ở trang
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/python scripts/make_sample.py              # tạo hai file eval set mẫu trong samples/
+.venv/bin/python scripts/make_sample.py              # tạo các file eval set mẫu trong samples/
 .venv/bin/flask --app evalportal create-admin        # tạo tài khoản admin; mật khẩu tạm chỉ in một lần
 .venv/bin/flask --app evalportal run --port 5057     # mở http://127.0.0.1:5057
 ```
 
-`make_sample.py` tạo hai file:
+`make_sample.py` tạo bốn file. Ba file đầu là câu hỏi thật, đáp án nằm trong `samples/kb` của repo ChatHRMS:
 
 | File | Nội dung |
 |---|---|
-| `ChatHRMS eval set - exam.xlsx` | 15 câu thật (14 Exam, 1 Safety). Đáp án nằm trong `samples/kb` của repo ChatHRMS. Dùng file này khi chạy với ChatHRMS thật |
+| `ChatHRMS eval set - exam.xlsx` | Bản `gs1`: 17 câu Exam đủ 6 loại hành vi, 4 câu Safety |
+| `ChatHRMS eval set - exam-v2.xlsx` | Bản `gs2`: sửa câu CH-012 (nên run trên `gs2` chỉ so với run trên `gs1` ở 16 câu không đổi) và thêm 3 câu Add-on về KB05 |
+| `ChatHRMS eval set - practice.xlsx` | Practice và Quick checks cho `scripts/practice_run.py`, không upload lên portal |
 | `ChatHRMS eval set - mock.xlsx` | 140 câu giả theo tỉ lệ §3.1 (120 Exam, 20 Safety), để thử Random 15, Independent 50 và report trên mock. ChatHRMS thật không trả lời được các câu này |
 
 Luồng thử nhanh:
@@ -51,8 +53,8 @@ Chạy test: `.venv/bin/python -m unittest discover -s tests -t .`
 | `CHATHRMS_PASSWORD`, `CHATHRMS_ADMIN_PASSWORD` | Mật khẩu nhân viên và admin đặt lúc seed ChatHRMS; client thử lần lượt cả hai |
 | `CHATHRMS_BUILD` | Build ghi vào run, mặc định `live` (ChatHRMS chưa có API build) |
 
-1. Admin ChatHRMS upload các file trong `samples/kb` của repo ChatHRMS ở tab Knowledge Base.
-2. Upload `samples/ChatHRMS eval set - exam.xlsx` ở Eval sets, BA khoá, rồi chạy run như luồng ở trên.
+1. Admin ChatHRMS upload KB01 đến KB04 trong `samples/kb` của repo ChatHRMS ở tab Knowledge Base. KB05 để dành cho phần Add-on: upload trước khi chạy run Add-on trên `gs2`.
+2. Upload `samples/ChatHRMS eval set - exam.xlsx` ở Eval sets, BA khoá thành `gs1`, rồi chạy run như luồng ở trên. Muốn thử so sánh hai version và Add-on thì upload tiếp `exam-v2.xlsx`, khoá thành `gs2`.
 3. `MockJudge` không chấm được bot thật: Administrator phải bật judge thật ở trang Judge, trước đó nhãn "Mock data" vẫn hiện.
 
 ```bash
@@ -87,19 +89,22 @@ Mỗi câu tốn tối đa 6 lệnh gọi model. Router có prompt style hay fal
 
 ## Runner cho AI team
 
-Chạy Practice và Quick checks ngoài portal. Runner không mở database của portal, và từ chối file có dòng Exam:
+Chạy Practice và Quick checks ngoài portal. Runner không mở database của portal, và từ chối file có dòng Exam. Có `CHATHRMS_URL` (cùng các biến mật khẩu như portal) thì runner hỏi ChatHRMS thật, không có thì hỏi `MockChat`:
 
 ```bash
+CHATHRMS_URL=... CHATHRMS_PASSWORD=... CHATHRMS_ADMIN_PASSWORD=... \
 JUDGE_ENDPOINT=... JUDGE_API_KEY=... JUDGE_MODEL=... \
-  .venv/bin/python scripts/practice_run.py "ChatHRMS eval set - practice.xlsx" --set "Quick checks" --out results.csv
+  .venv/bin/python scripts/practice_run.py "samples/ChatHRMS eval set - practice.xlsx" --set "Quick checks" --out results.csv
 ```
+
+Trong container của portal, các biến `CHATHRMS_*` đã có sẵn: `docker compose exec testtool python scripts/practice_run.py <file>`.
 
 Exit code:
 - `0`: mọi Quick check đạt.
 - `1`: có Quick check Fail.
 - `2`: không chạy được.
 
-Câu Quick checks bị judge chấm Fail được chạy lại một lần. Runner hiện chỉ gọi `MockChat`, nên exit 0 chưa nói gì về ChatHRMS.
+Câu Quick checks bị judge chấm Fail được chạy lại một lần. Chạy với `MockChat` thì exit 0 chưa nói gì về ChatHRMS.
 
 ## Cấu trúc
 
@@ -116,7 +121,7 @@ Câu Quick checks bị judge chấm Fail được chạy lại một lần. Runn
 | `evalportal/judgeconfig.py` | Kiểm tra cấu hình judge, gọi router |
 | `evalportal/judgecheck.py` | Các ví dụ handbook cho lệnh `check-judge` |
 | `evalportal/mocks.py` | `MockChat` (trả lời theo dạng ChatHRMS), `MockJudge` |
-| `scripts/make_sample.py` | Tạo hai file eval set mẫu |
+| `scripts/make_sample.py` | Tạo các file eval set mẫu |
 | `scripts/practice_run.py` | Runner của AI team |
 
 **Database:** SQLite trong `instance/`. Đổi sang database khác thì thay `connect()` và các câu SQL trong `db.py`, `web/`, `runner.py`.

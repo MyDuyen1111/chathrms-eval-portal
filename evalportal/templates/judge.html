@@ -29,7 +29,7 @@
     <span></span><p class="hint" id="effort-hint">{{ t("Optional. A model that does not support it may ignore it without an error.") }}</p></div>
   <div class="field"><span></span>
     <label class="choice"><input type="checkbox" name="in_use" {% if values.in_use %}checked{% endif %}> Use for runs</label>
-    <span></span><p class="hint">{{ t("New runs then send case text to this router. Get agreement from the tech lead and Foundation before running a real Exam through it.") }}</p></div>
+    <span></span><p class="hint">{{ t("New runs then send case text to this router. Get the tech lead's agreement before running a real Exam through it.") }}</p></div>
   <div class="row end"><button class="btn" data-busy="{{ t('Saving…') }}">Save</button></div>
 </form>
 {% if history %}
