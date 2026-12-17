@@ -2,6 +2,7 @@
 import json
 import logging
 import threading
+import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -17,6 +18,8 @@ BLOCKED = ("rejected", "filtered")
 BASELINE = "Baseline"
 # 500 to 650 model calls for 120 Exam cases; one at a time could take hours where §4.3 expects tens of minutes.
 JUDGE_WORKERS = 4
+# What each running run is doing, for its page. Memory only: a stopped run must leave no answers behind (§4.3).
+LIVE = {}
 log = logging.getLogger(__name__)
 
 
@@ -133,6 +136,7 @@ def execute(db_path, chat, judge, run_id):
     run = conn.execute("SELECT * FROM runs WHERE id=?", (run_id,)).fetchone()
     step, position, total = 0, 0, 0
     calls = []
+    live = LIVE[run_id] = {"now": None, "asked": [], "judged": 0, "step_started": time.monotonic()}
 
     def progress():
         with conn:
@@ -159,15 +163,22 @@ def execute(db_path, chat, judge, run_id):
         step = 1
         progress()
         for position, (_, case) in enumerate(cases, start=1):
+            live["now"], asked_at = case, time.monotonic()
             calls.append(call_case(chat, judge, run["product"], case))
+            answer = calls[-1]["scored"]
+            live["asked"].append({"id": case["id"], "user": case["user"], "question": case["question"],
+                                  "answer": answer["text"] if answer else "", "seconds": round(time.monotonic() - asked_at)})
             progress()
 
         step, scores = 2, []
         position = 0
+        live.update(now=None, step_started=time.monotonic())
         progress()
         judged = in_parallel(lambda pair: score_case(judge, run["product"], pair[0][1], pair[1]), zip(cases, calls))
         for position, score in enumerate(judged, start=1):
             scores.append(score)
+            live["asked"][position - 1]["pass"] = score["judge_pass"]
+            live["judged"] = position
             progress()
 
         step = 3
@@ -193,6 +204,7 @@ def execute(db_path, chat, judge, run_id):
         log.error("Run %s: %s\n%s", run_id, type(error).__name__, "".join(traceback.format_tb(error.__traceback__)))
         finish("Failed", f"Unexpected {type(error).__name__}. Ask the AI team to check the portal log.")
     finally:
+        LIVE.pop(run_id, None)
         conn.close()
 
 

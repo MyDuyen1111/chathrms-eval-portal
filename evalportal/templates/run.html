@@ -16,6 +16,25 @@
 {% if run.status == 'Running' %}
 <progress max="{{ run.total or 1 }}" value="{{ run.done }}" aria-label="{{ t('Progress of the current step') }}"></progress>
 <p>{{ t("Started") }} <time datetime="{{ run.started_at }}" data-local>{{ run.started_at[11:16] }} UTC</time> {{ t("by {name}. You can leave this page; the run keeps going.", name=run.started_by) }}</p>
+{% if live %}
+<section class="live" aria-label="{{ t('Live') }}">
+  <p class="hint">
+    {%- if live.minutes_left %}{{ t("About {n} min left in this step.", n=live.minutes_left) }}{% endif %}
+    {%- if live.show_verdict and live.count %} {{ t("Judge so far: {passed} of {count} pass.", passed=live.passed, count=live.count) }}{% endif %}</p>
+  {% if live.now %}
+  <div class="live-now"><p><span class="dot"></span><b>{{ live.now.id }}</b> · {{ t("{user} is asking", user=live.now.user) }}</p>
+    <p class="live-q">{{ live.now.question }}</p></div>
+  {% elif live.judging %}
+  <div class="live-now"><p><span class="dot"></span>{{ t("The judge is grading the answers.") }}</p></div>
+  {% endif %}
+  {% for item in live.latest %}
+  <div class="live-item"><p><b>{{ item.id }}</b> · {{ item.user }} · {{ item.seconds }}s
+      {% if live.show_verdict %}<span class="b {{ 'ok' if item.pass else 'bad' }}">{{ 'Pass' if item.pass else 'Fail' }}</span>{% endif %}</p>
+    <p class="live-q">{{ item.question }}</p>
+    <p class="live-a">{{ item.answer|truncate(240) if item.answer else t("No answer (timeout).") }}</p></div>
+  {% endfor %}
+</section>
+{% endif %}
 <div class="tabs off" aria-hidden="true"><span>Summary</span><span>Report</span><span>Review</span></div>
 <p class="msg" role="status">{{ t("Results appear when the run completes.") }}</p>
 {% elif failure %}

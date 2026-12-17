@@ -180,6 +180,14 @@ progress { display: block; width: 100%; height: 8px; margin: 0 0 8px; border: 0;
 progress::-webkit-progress-bar { background: var(--line); }
 progress::-webkit-progress-value { background: var(--blue); }
 progress::-moz-progress-bar { background: var(--blue); }
+.live { margin: 0 0 16px; }
+.live p { margin: 0 0 4px; }
+.live-now { border: 1px solid var(--blue-line); border-radius: var(--r-md); background: var(--blue-bg); padding: 12px; }
+.live-item { border-bottom: 1px solid var(--row); padding: 8px 12px; }
+.live-q { font-weight: 600; overflow-wrap: anywhere; }
+.live-a { color: var(--ink2); overflow-wrap: anywhere; }
+.dot { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--blue); animation: live-pulse 1.2s ease-in-out infinite; }
+@keyframes live-pulse { 50% { opacity: .25; } }
 
 .kpi { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
 .kpi div { border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px; }
@@ -309,5 +317,5 @@ mark { background: #F1BBBC; color: inherit; padding: 0 2px; }
 /* Colours still change; nothing moves. */
 @media (prefers-reduced-motion: reduce) {
   .btn, .btn:hover, .btn:active { transform: none; }
-  :focus-visible, .panel { animation: none; }
+  :focus-visible, .panel, .dot { animation: none; }
 }

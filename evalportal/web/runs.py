@@ -1,6 +1,7 @@
 """Runs: the list, New run, the run page with its Summary and Report tabs, and the Fail list export."""
 import io
 import json
+import time
 from collections import defaultdict
 
 from flask import abort, current_app, g, redirect, render_template, request, send_file, url_for
@@ -133,6 +134,23 @@ def _failure_head(run, say=str.format):
     return say("{step} failed.", step=step)
 
 
+def _live(run):
+    """What a running run is doing now, newest first. None once it ends."""
+    live = runner.LIVE.get(run["id"])
+    if live is None or run["step"] not in (1, 2):
+        return None
+    judging = run["step"] == 2
+    asked = live["asked"][:live["judged"]] if judging else live["asked"][:]
+    # Baseline: QC grades Independent 50 before seeing the judge (§5.4), so its verdicts never show here.
+    show_verdict = judging and run["milestone"] != runner.BASELINE
+    left = None
+    if asked:
+        left = (time.monotonic() - live["step_started"]) / len(asked) * (run["total"] - len(asked))
+    return {"now": live["now"], "latest": asked[:-9:-1], "show_verdict": show_verdict, "judging": judging,
+            "passed": sum(item["pass"] for item in asked) if show_verdict else 0, "count": len(asked),
+            "minutes_left": None if left is None else max(1, round(left / 60))}
+
+
 @bp.route("/runs/<int:run_id>")
 def run_page(run_id):
     run = get_db().execute("SELECT * FROM runs WHERE id=?", (run_id,)).fetchone() or abort(404)
@@ -140,7 +158,8 @@ def run_page(run_id):
     if tab not in ("summary", "report", "review"):
         abort(404)
     context = {"run": run, "tab": tab, "steps": _steps(run), "failure": None, "copy_text": None,
-               "telemetry": json.loads(run["telemetry"] or "{}")}
+               "telemetry": json.loads(run["telemetry"] or "{}"),
+               "live": _live(run) if run["status"] == "Running" else None}
     if run["status"] == "Failed":
         context["failure"] = _failure_head(run, t)
         context["copy_text"] = f"Run: {run['name']}\n{_failure_head(run)} {run['error']}"

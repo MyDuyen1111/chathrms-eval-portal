@@ -11,6 +11,12 @@ VI = {
     "Progress of the current step": "Tiến độ của bước hiện tại",
     "Started": "Bắt đầu lúc",
     "by {name}. You can leave this page; the run keeps going.": "do {name} chạy. Có thể rời trang này, run vẫn tiếp tục chạy.",
+    "Live": "Đang diễn ra",
+    "About {n} min left in this step.": "Bước này còn khoảng {n} phút.",
+    "Judge so far: {passed} of {count} pass.": "Judge chấm tới giờ: {passed}/{count} câu Pass.",
+    "{user} is asking": "{user} đang hỏi",
+    "The judge is grading the answers.": "Judge đang chấm các câu trả lời.",
+    "No answer (timeout).": "Không có câu trả lời (timeout).",
     "Results appear when the run completes.": "Kết quả hiện ra khi run chạy xong.",
     "Copies run id, failed step, error message and case number, with no question or answer text. Send it to the AI team. Do not start a rerun yourself.":
         "Sao chép run id, bước bị lỗi, thông báo lỗi và số thứ tự câu, không kèm nội dung câu hỏi hay câu trả lời. Gửi cho AI team. Không tự chạy lại.",

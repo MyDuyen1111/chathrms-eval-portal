@@ -5,6 +5,7 @@ import json
 import re
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -634,6 +635,43 @@ class Runs(Portal):
         self.chat.fail_case = None
         second = self.start(client, version)
         self.assertTrue(self.query("SELECT name FROM runs WHERE id=?", second)[0]["name"].endswith("-r2"))
+
+    def pages_during(self, milestone):
+        """The run page as QC sees it during the 3rd question and during the last judge call."""
+        version = self.locked_version()
+        client, viewer = self.client("qc.one"), self.client("qc.lead")
+        pages, send, behavior = {}, self.chat.send, self.app.config["JUDGE"].behavior
+        def page():
+            return viewer.get(f"/runs/{self.query('SELECT MAX(id) FROM runs')[0][0]}").data.decode()
+        def watched_send(conversation, text):
+            if len(next(iter(runner.LIVE.values()))["asked"]) == 2 and "chat" not in pages:
+                pages["chat"] = page()
+            return send(conversation, text)
+        def watched_behavior(case, scored):
+            if case["id"] == "MOCK-120":
+                deadline = time.monotonic() + 5  # judging is parallel: wait for the cases before this one
+                while next(iter(runner.LIVE.values()))["judged"] < 119 and time.monotonic() < deadline:
+                    time.sleep(.01)
+                pages["judge"] = page()
+            return behavior(case, scored)
+        self.chat.send, self.app.config["JUDGE"].behavior = watched_send, watched_behavior
+        run_id = self.start(client, version, milestone=milestone)
+        return pages, client.get(f"/runs/{run_id}").data.decode()
+
+    def test_running_page_shows_the_live_feed_and_drops_it_at_the_end(self):
+        pages, finished = self.pages_during("M1 gate")
+        self.assertIn("<b>MOCK-003</b> · ", pages["chat"])
+        self.assertIn("is asking", pages["chat"])
+        self.assertLess(pages["chat"].index("<b>MOCK-002</b>"), pages["chat"].index("<b>MOCK-001</b>"))
+        self.assertIn("Judge so far:", pages["judge"])
+        self.assertNotIn('class="live"', finished)
+        self.assertEqual(runner.LIVE, {})
+
+    def test_live_feed_hides_the_judge_on_baseline(self):
+        pages, _ = self.pages_during("Baseline")
+        self.assertIn("<b>MOCK-119</b>", pages["judge"])
+        self.assertNotIn("Judge so far:", pages["judge"])
+        self.assertNotIn('class="b bad"', pages["judge"])
 
     def test_wrong_build_stops_at_validation(self):
         version = self.locked_version()
