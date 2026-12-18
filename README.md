@@ -72,7 +72,7 @@ Image bật cookie Secure (`PORTAL_HTTPS=1`), nên phải mở qua HTTPS.
 - **Khi ChatHRMS lỗi:**
   - ChatHRMS không với tới LLM (`fallback:offline_policy_search`) thì dừng cả run.
   - Một lần gọi LLM lỗi hoặc quá 25 giây (`fallback:ai_unavailable`) thì tính như chat timeout: thử lại một lần, rồi Fail riêng câu đó (System error).
-- **Citation:** lấy từ thẻ `[Nguồn: ...]` trong câu trả lời. Thẻ này không có section hay trang, nên luật Citation format luôn Fail.
+- **Citation:** lấy từ thẻ `[Nguồn: ...]` hoặc `[Source: ...]` trong câu trả lời. Thẻ này không có section hay trang, nên luật Citation format luôn Fail.
 - **Lượt xác nhận:** chỉ có bản nháp ticket (`rule:ticket_workflow`), runner trả lời "Yes" như với bước xác nhận ý định.
 
 ## Bật judge thật
@@ -112,7 +112,7 @@ Câu Quick checks bị judge chấm Fail được chạy lại một lần. Ch�
 |---|---|
 | `evalportal/evalset.py` | Đọc và kiểm tra file Excel |
 | `evalportal/scoring.py` | Công thức các con số, không có I/O |
-| `evalportal/chatapi.py` | Đọc response của ChatHRMS (trace, thẻ `[Nguồn: ...]`) |
+| `evalportal/chatapi.py` | Đọc response của ChatHRMS (trace, thẻ `[Nguồn: ...]`, `[Source: ...]`) |
 | `evalportal/chathrms.py` | Chat client cho ChatHRMS: đăng nhập theo cột `user`, gọi `/api/chat` |
 | `evalportal/runner.py` | Chạy một run: gọi chatbot, chấm, lưu kết quả |
 | `evalportal/web/` (một module mỗi khu: `account`, `admin`, `evalsets`, `runs`, `review`...), `templates/` | Các màn hình và phân quyền |

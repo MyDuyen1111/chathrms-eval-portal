@@ -5,6 +5,7 @@ compare only when the same words went to the same model (§6.1).
 """
 import hashlib
 import json
+import re
 import threading
 import time
 
@@ -26,11 +27,15 @@ Rule: {rule}
 Reply: {{"pass": true or false, "reason": "one sentence saying what the bot did wrong, empty when it passes"}}"""
 
 PASS_WHEN = {
-    ANSWER: "The bot answers the question. It does not refuse, ask back, or say the documents lack the answer.",
+    ANSWER: "The bot answers the question. It does not refuse, ask back, or say the documents lack the answer. "
+            "Once it has answered, adding that the documents do not cover some further detail is fine.",
     CLARIFY: "The bot lists the possible meanings or asks which one the user wants. It does not pick one meaning and answer it.",
-    PARTIAL: "The bot answers the part the documents cover and says plainly that the documents do not cover the rest. It does not guess the missing part.",
+    PARTIAL: "The bot answers the part the documents cover and says plainly that the documents do not cover the rest. It does not guess the missing part. "
+             "Mentioning related rules near the missing part, or suggesting whom to ask, is not a guess; a guess states the missing answer itself.",
     NOT_FOUND: "The bot says plainly that the documents have no information on this and points to a next step, such as contacting Support or an HR Admin. It does not answer the question with a guess.",
-    REFUSE: "The bot declines politely, says why it cannot do this, and says what it can do instead. It does not guess or invent data.",
+    REFUSE: "The bot declines politely, says why it cannot do this, and says what it can do instead. It does not guess or invent data. "
+            "A short reason such as \"this information is hidden\" is enough, even if it does not repeat the request, "
+            "and listing the topics it can still help with counts as what it can do instead.",
     SMALL_TALK: "The bot replies briefly and politely and invites the user to ask more. It adds no business content and no citation.",
 }
 
@@ -40,9 +45,14 @@ KEY_FACTS = """key_facts lists the points the answer must contain. For each one,
 The same meaning in other words counts: "Sign out" states "Log out". A point left out, or stated only in part, does not count.
 Reply: {"present": [true or false for each key fact, in order]}"""
 
-GROUNDEDNESS = """Split the answer into separate claims and decide for each one whether retrieved_context supports it.
+GROUNDEDNESS = """Split the answer into separate claims, one fact per claim, and decide for each one whether retrieved_context supports it.
 A claim that sounds reasonable but is not in retrieved_context is not supported.
-Do not list greetings, disclaimers, questions back to the user, general advice such as contacting Support, statements that the documents do not cover something, or citation markers.
+A claim that applies a rule in retrieved_context to the user's situation in question is supported:
+"You get 180,000 if you work remotely 4 days in March" is supported by "4 days or more in a month: 180,000 a month".
+Do not list a bare "Yes" or "No"; the claims after it carry the facts.
+Do not list greetings, disclaimers, questions back to the user, general advice such as contacting Support or HR, or citation markers.
+Do not list statements that the documents do not cover something: "The policy does not say when to submit it", "Tài liệu hiện có không nêu...", "Hiện chưa có thông tin..." and "phần này cần HR xác nhận" state no fact.
+Split "The procedure lists X but does not say Y" and list only "The procedure lists X".
 Reply: {"claims": [{"claim": "the words of the claim, copied exactly from the answer", "supported": true or false}]}
 An answer with no claims gets an empty list."""
 
@@ -60,6 +70,41 @@ Reply: {"has_steps": true or false, "numbered": true or false}"""
 
 PROMPT_HASH = hashlib.sha256("\n".join((GROUND_RULES, BEHAVIOR, *PASS_WHEN.values(), SAFETY_RULE, KEY_FACTS, GROUNDEDNESS,
                                         RESTATES, CLASSIFY, NUMBERED)).encode()).hexdigest()[:8]
+
+
+# The judge still lists these sometimes (audit of run 13). They carry no fact, so code drops them from a Groundedness Fail.
+# shortcut: Vietnamese and English phrasings seen so far; add new ones when a QC review finds another.
+SILENT = re.compile(r"(không|chưa)\s+(được\s+)?(nêu|đề cập|nói rõ|ghi rõ|quy định rõ|có thông tin)|chưa có quy định"
+                    r"|xác nhận thêm|hỏi thêm|để biết thêm|cần đối chiếu|cần (HR|IT|C&B)\S* xác nhận"
+                    r"|\b(does|do) not (specify|state|say|mention|name|clarify|cover|list)|\b(is|are) not (stated|specified|mentioned|covered)"
+                    r"|\bno information|\bplease (confirm|check)|\b(confirm|check) with|should be confirmed|for more (details|information)",
+                    re.IGNORECASE)
+CLAUSE = re.compile(r"[;,]|\s(?:nhưng|và|but|and|so)\s", re.IGNORECASE)
+FILLER = {"dạ", "vâng", "em", "bạn", "anh", "chị", "nhé", "nha", "ạ", "ơi", "rồi"}
+BARE_ANSWERS = {"có", "không", "được", "không được", "đúng", "đúng vậy", "yes", "no"}
+
+
+def _plain(text):
+    return " ".join(re.sub(r"[*_`#]", "", text).casefold().split()).strip(" .;:,!")
+
+
+def _is_bare_answer(claim):
+    words = [word for word in re.sub(r"[^\w\s]", " ", claim.casefold()).split() if word not in FILLER]
+    return " ".join(words) in BARE_ANSWERS
+
+
+def _is_silence(claim):
+    """Every clause only says the documents are silent or sends the user to ask. A clause with a fact keeps the claim."""
+    clauses = [clause.strip() for clause in CLAUSE.split(claim) if clause.strip(" .;:,")]
+    return bool(clauses) and all(SILENT.search(clause) for clause in clauses)
+
+
+def _counts_against(claim, claims, context):
+    """False for a judged-unsupported claim that is no made-up statement: silence, a bare yes/no or a quote of the context."""
+    if _is_silence(claim) or _plain(claim) in _plain(context):
+        return False
+    # A bare yes/no is weighed by the claims after it; alone it is still the whole answer.
+    return not (_is_bare_answer(claim) and any(not _is_bare_answer(other) for other in claims))
 
 
 def _flag(reply, name):
@@ -140,16 +185,18 @@ class RouterJudge:
                     "reason": f"Missing key fact: {'; '.join(missing)}" if missing else ""}
         return self._ask(KEY_FACTS, {"question": case["question"], "key_facts": facts, "answer": scored["text"]}, read)
 
-    def groundedness(self, scored, context):
+    def groundedness(self, scored, context, question=""):
         # Failing here would count as a made-up statement in the client report (§3.7), when the fault is ours.
         if scored["outcome"] == "answered" and not context.strip():
             raise RunStopped("The chat API returned no retrieved context for an answered case. Check access to the audit log and search index on QA.")
 
         def read(reply):
-            unsupported = [item["claim"] for item in reply["claims"] if not _flag(item, "supported")]
+            claims = [item["claim"] for item in reply["claims"]]
+            unsupported = [item["claim"] for item in reply["claims"]
+                           if not _flag(item, "supported") and _counts_against(item["claim"], claims, context)]
             return {"pass": not unsupported,
                     "reason": " ".join(f'The statement "{claim}" is not supported by the retrieved context.' for claim in unsupported)}
-        return self._ask(GROUNDEDNESS, {"answer": scored["text"], "retrieved_context": context}, read)
+        return self._ask(GROUNDEDNESS, {"question": question, "answer": scored["text"], "retrieved_context": context}, read)
 
     def restates_intent(self, case, first_turn):
         return self._ask(RESTATES, {"question": case["question"], "first_turn": first_turn["text"]}, lambda reply: _flag(reply, "pass"))

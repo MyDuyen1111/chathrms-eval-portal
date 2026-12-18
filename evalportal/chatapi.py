@@ -4,8 +4,8 @@ ChatHRMS has no outcome codes or citation list: they come from its trace and its
 """
 import re
 
-# ChatHRMS answers in the prompt's "[Nguồn: document]" tags; a tag may hold several names.
-CITED = re.compile(r"\[Nguồn:\s*([^\]]+)\]")
+# ChatHRMS answers in the prompt's "[Nguồn: document]" tags, and "[Source: document]" in English; a tag may hold several names.
+CITED = re.compile(r"\[(?:Nguồn|Source):\s*([^\]]+)\]", re.IGNORECASE)
 # ChatHRMS could not reach its LLM at all. Twice in a row stops the run, since every case after it would fail too
 # (runner._send). A single failed LLM call (fallback:ai_unavailable) is a timeout of that case instead, see ChatHRMSChat.send.
 DOWN = ("fallback:offline_policy_search",)

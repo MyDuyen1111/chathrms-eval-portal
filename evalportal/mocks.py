@@ -119,7 +119,7 @@ class MockJudge:
         return {"pass": not missing, "detail": f"{len(facts) - len(missing)}/{len(facts)}", "present": present,
                 "reason": f"Missing key fact: {missing[0]}" if missing else ""}
 
-    def groundedness(self, scored, context):
+    def groundedness(self, scored, context, question=""):
         text = re.sub(r"\[[^\]]*\]", "", scored["text"])
         for claim in re.split(r"(?<=[.!?])\s+|\b\d+\.\s+", text):
             claim = claim.strip(" .,")

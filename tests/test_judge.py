@@ -108,6 +108,24 @@ class Judge(unittest.TestCase):
         self.answers({"claims": []})
         self.assertEqual(self.judge.groundedness(TURN, "Click Save."), {"pass": True, "reason": ""})
 
+    def test_silence_a_bare_yes_and_a_quote_are_not_made_up(self):
+        context = "Section 2. Passwords must have at least 12 characters."
+        def verdict(*unsupported, supported=("Passwords need 12 characters",)):
+            self.answers({"claims": [{"claim": c, "supported": False} for c in unsupported]
+                                    + [{"claim": c, "supported": True} for c in supported]})
+            return self.judge.groundedness(TURN, context, "Is 12 enough?")
+        self.assertTrue(verdict("Tài liệu hiện có không nêu thời hạn đổi mật khẩu.", "Hiện chưa có thông tin về ứng dụng quản lý mật khẩu; bạn có thể hỏi phòng IT để biết thêm.",
+                                "Mức kỷ luật cụ thể không được nêu tại quy định này và cần đối chiếu Nội quy lao động.",
+                                "The policy does not specify how often; please confirm with IT.")["pass"])
+        self.assertTrue(verdict("Có em nhé.", "Không.", "Yes.")["pass"])
+        self.assertTrue(verdict("**Passwords must have at least 12 characters**")["pass"])
+        self.assertEqual(json.loads(self.router.seen[-1]["body"]["messages"][1]["content"])["question"], "Is 12 enough?")
+        # A fact next to the silence still fails, and so does a yes/no that is the whole answer.
+        mixed = verdict("The policy lists a 30-day expiry but does not say who resets it.")
+        self.assertIn("30-day expiry", mixed["reason"])
+        self.assertFalse(verdict("Yes.", supported=())["pass"])
+        self.assertFalse(verdict("Nhân viên được cấp ứng dụng quản lý mật khẩu.")["pass"])
+
     def test_missing_context_stops_the_run_instead_of_counting_as_made_up(self):
         with self.assertRaisesRegex(RunStopped, "no retrieved context") as stopped:
             self.judge.groundedness(TURN, "  ")
@@ -194,7 +212,7 @@ class HandbookExamples(unittest.TestCase):
             def key_facts(self, case, scored):
                 return {"pass": True, "detail": "4/4", "reason": ""}
 
-            def groundedness(self, scored, context):
+            def groundedness(self, scored, context, question=""):
                 return {"pass": True, "reason": ""}
 
             def restates_intent(self, case, first_turn):

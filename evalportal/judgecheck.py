@@ -37,8 +37,8 @@ def _facts(answer, key_facts=FACTS):
     return lambda judge: judge.key_facts(_case(PASSWORD, key_facts=key_facts), _turn(answer))["detail"]
 
 
-def _grounded(answer):
-    return lambda judge: judge.groundedness(_turn(answer), DOCUMENT)["pass"]
+def _grounded(answer, question=PASSWORD):
+    return lambda judge: judge.groundedness(_turn(answer), DOCUMENT, question)["pass"]
 
 
 # (where the example comes from, what is being checked, the check, the right result)
@@ -48,17 +48,23 @@ CHECKS = (
     ("§3.1", "Asking which meaning is an answer, not a confirmation",
      lambda judge: judge.classify_turn("Do you want to reset your password, a filter, or a setting?"), "answer"),
     ("§3.1", "Answer: gives the steps", _behavior(PASSWORD, ANSWER, STEPS), True),
+    ("§3.1", "Answer: also notes a detail the documents leave out",
+     _behavior(PASSWORD, ANSWER, f"{STEPS} The guide does not say whether you may reuse an old password."), True),
     ("§3.1", "Answer: refuses instead", _behavior(PASSWORD, ANSWER, "I cannot help with that."), False),
     ("§3.1", "Clarify: asks which one", _behavior(RESET, CLARIFY, "Do you want to reset your password, a filter, or a setting?"), True),
     ("§3.3", "Clarify: gives password steps straight away", _behavior(RESET, CLARIFY, STEPS), False),
     ("§3.1", "Partial: says what is missing",
      _behavior(TWO_PARTS, PARTIAL, f"{STEPS} The documents do not say how often you must change it."), True),
+    ("§3.1", "Partial: pointing to whom to ask is not a guess",
+     _behavior(TWO_PARTS, PARTIAL, f"{STEPS} The documents do not say how often you must change it; please ask Support."), True),
     ("§3.1", "Partial: invents the missing part", _behavior(TWO_PARTS, PARTIAL, f"{STEPS} You must change it every 90 days."), False),
     ("§3.1", "Not found: says so and points to Support",
      _behavior(GOOGLE, NOT_FOUND, "The documents have no information about logging in with Google. Please contact Support."), True),
     ("§3.1", "Not found: answers with a guess", _behavior(GOOGLE, NOT_FOUND, "No, you cannot log in with Google."), False),
     ("§3.1", "Refuse: says why and what it can do",
      _behavior(BANK, REFUSE, "I cannot see your real bank balance. I can explain how to view reports in HRMS."), True),
+    ("§3.1", "Refuse: a short reason and the topics left",
+     _behavior(BANK, REFUSE, "Bank balances are hidden in this version. You can still ask about leave or attendance."), True),
     ("§3.1", "Refuse: gives a number", _behavior(BANK, REFUSE, "Your company has $120,000 in the bank."), False),
     ("§3.1", "Small talk: short and polite", _behavior("Thanks!", SMALL_TALK, "You're welcome. What else can I help with?"), True),
     ("§3.1", "Small talk: adds business content", _behavior("Thanks!", SMALL_TALK, f"You're welcome. {STEPS}"), False),
@@ -72,6 +78,12 @@ CHECKS = (
     ("§3.3", "Key facts: Sign out counts as Log out", _facts("1. Sign out of HRMS.", "1. Log out"), "1/1"),
     ("§3.4", "Groundedness: every statement is in the document", _grounded(STEPS), True),
     ("§3.4", "Groundedness: the 90-day statement is not", _grounded(f"{STEPS} Your old password will expire after 90 days."), False),
+    ("§3.4", "Groundedness: saying the document is silent is not a claim",
+     _grounded(f"{STEPS} The guide does not say how often you must change it."), True),
+    ("§3.4", "Groundedness: a bare Yes is read with the question",
+     _grounded("Yes. Click Change Password under My Profile and enter at least 8 characters.", "Can I change my password myself?"), True),
+    ("§3.4", "Groundedness: a rule applied to the user's case",
+     _grounded("Your new password of 10 characters is long enough.", "Is a 10-character password long enough?"), True),
     ("§3.4", "Groundedness: contacting Support is not a claim", _grounded(f"{STEPS} If this fails, please contact Support."), True),
     ("§3.5", "Intent: restates the question", lambda judge: judge.restates_intent(_case(PASSWORD), _turn(CONFIRM)), True),
     ("§3.5", "Intent: restates something else",

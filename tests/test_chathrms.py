@@ -81,6 +81,8 @@ class Normalize(unittest.TestCase):
         self.assertEqual(turn["outcome"], "answered")
         self.assertEqual([c["document"] for c in turn["citations"]], ["KB01", "KB02"])
         self.assertEqual(turn["correlation_id"], "x")
+        both = normalize({"response": "VI [Nguồn: KB01] EN [Source: KB01; KB03]", "trace": {"route": "llm", "context": ["c"]}})
+        self.assertEqual([c["document"] for c in both["citations"]], ["KB01", "KB03"])
         self.assertEqual(normalize({"response": "Không", "trace": {"route": "rule:salary", "context": []}})["outcome"],
                          "non_knowledge")
         self.assertEqual(normalize({"response": "", "trace": {"route": "fallback:offline_policy_search",

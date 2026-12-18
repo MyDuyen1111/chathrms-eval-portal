@@ -108,7 +108,7 @@ def score_case(judge, product, case, call):
         elif name == "Key facts":
             metrics[name] = judge.key_facts(case, scored)
         elif name == "Groundedness":
-            metrics[name] = judge.groundedness(scored, call["context"])
+            metrics[name] = judge.groundedness(scored, call["context"], case["question"])
         else:
             metrics[name] = citation_metric(split_documents(case["source_document"]), scored["citations"])
 
