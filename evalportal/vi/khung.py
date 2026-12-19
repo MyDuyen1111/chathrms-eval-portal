@@ -5,6 +5,8 @@ VI = {
     "The chatbot or the judge is a mock. Numbers here are not real.": "Chatbot hoặc judge đang là bản giả lập. Số liệu ở đây không phải số thật.",
     "Password": "Mật khẩu",
     "Sign out": "Đăng xuất",
+    "Sign out of the portal?": "Bạn có chắc muốn đăng xuất?",
+    "Signing out…": "Đang đăng xuất…",
     "Main": "Menu chính",
     "Users": "Người dùng",
     # _ui.html

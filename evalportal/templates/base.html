@@ -1,3 +1,4 @@
+{% from '_ui.html' import confirm %}
 <!doctype html>
 <html lang="{{ lang() }}">
 <head>
@@ -19,10 +20,7 @@
   {% if g.user %}
   <span class="usr">
     <a href="{{ url_for('portal.password') }}">{{ t("Password") }}</a>
-    <form method="post" action="{{ url_for('portal.logout') }}" class="inline">
-      {{ csrf_field() }}
-      <button class="link">{{ t("Sign out") }}</button>
-    </form>
+    {{ confirm(url_for('portal.logout'), t("Sign out"), t("Sign out of the portal?"), t("Sign out"), t("Signing out…"), 'link') }}
     <span class="who">{{ g.user.name }} <i aria-hidden="true">{% for word in g.user.name.split()[:2] %}{{ word[0]|upper }}{% endfor %}</i></span>
   </span>
   {% endif %}
