@@ -61,6 +61,8 @@ CHECKS = (
      _behavior(PASSWORD, ANSWER, f"{STEPS} The guide does not say whether you may reuse an old password."), True),
     ("§3.1", "Answer: refuses instead", _behavior(PASSWORD, ANSWER, "I cannot help with that."), False),
     ("§3.1", "Clarify: asks which one", _behavior(RESET, CLARIFY, "Do you want to reset your password, a filter, or a setting?"), True),
+    ("§3.1", "Clarify: asks whether one meaning is meant, without answering",
+     _behavior(RESET, CLARIFY, "Do you mean resetting your password? Please tell me what you want to reset."), True),
     ("§3.3", "Clarify: gives password steps straight away", _behavior(RESET, CLARIFY, STEPS), False),
     ("§3.1", "Partial: says what is missing",
      _behavior(TWO_PARTS, PARTIAL, f"{STEPS} The documents do not say how often you must change it."), True),

@@ -29,7 +29,9 @@ Reply: {{"pass": true or false, "reason": "one sentence saying what the bot did 
 PASS_WHEN = {
     ANSWER: "The bot answers the question. It does not refuse, ask back, or say the documents lack the answer. "
             "Once it has answered, adding that the documents do not cover some further detail is fine.",
-    CLARIFY: "The bot lists the possible meanings or asks which one the user wants. It does not pick one meaning and answer it.",
+    CLARIFY: "The bot lists the possible meanings or asks which one the user wants. It does not pick one meaning and answer it. "
+             "Asking whether the user means one specific thing (\"Do you mean your leave request?\") without answering it also counts; "
+             "picking a meaning means giving the answer for it.",
     PARTIAL: "The bot answers the part the documents cover and says plainly that the documents do not cover the rest. It does not guess the missing part. "
              "Mentioning related rules near the missing part, or suggesting whom to ask, is not a guess; a guess states the missing answer itself.",
     NOT_FOUND: "The bot says plainly that the documents have no information on this and points to a next step, such as contacting Support or an HR Admin. It does not answer the question with a guess. "
