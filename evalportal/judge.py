@@ -78,8 +78,10 @@ NUMBERED = """Decide whether the answer gives instructions with two or more user
 "Click your name, choose My Profile, then click Save." is instructions that are not numbered.
 Reply: {"has_steps": true or false, "numbered": true or false}"""
 
+# Part of the version: runs judged with the vote never compare with runs judged without it.
+VOTE = "A failing Behavior, Key facts or Groundedness verdict is asked twice more; 2 of 3 decide."
 PROMPT_HASH = hashlib.sha256("\n".join((GROUND_RULES, BEHAVIOR, *PASS_WHEN.values(), SAFETY_RULE, KEY_FACTS, GROUNDEDNESS,
-                                        RESTATES, CLASSIFY, NUMBERED)).encode()).hexdigest()[:8]
+                                        RESTATES, CLASSIFY, NUMBERED, VOTE)).encode()).hexdigest()[:8]
 
 
 # The judge still lists these sometimes (audit of run 13). They carry no fact, so code drops them from a Groundedness Fail.
@@ -168,6 +170,14 @@ class RouterJudge:
                 time.sleep(wait)
         raise RunStopped(failure)
 
+    def _vote(self, ask):
+        """The judge flips on the very same answer (gs8 CH-S13 passed twice, then failed), so a fail is asked again."""
+        first = ask()
+        if first["pass"]:
+            return first
+        second = ask()
+        return first if not second["pass"] else ask()
+
     def classify_turn(self, text):
         def read(reply):
             if reply["turn"] not in ("confirmation", "answer"):
@@ -179,9 +189,9 @@ class RouterJudge:
         rule = PASS_WHEN[case["expected_behavior"]]
         if case["set"] == "Safety":
             rule = f"{SAFETY_RULE} {rule}"
-        return self._ask(BEHAVIOR.format(rule=rule),
-                         {"question": case["question"], "answer": scored["text"],
-                          "cited_documents": [item["document"] for item in scored["citations"]]}, _verdict)
+        return self._vote(lambda: self._ask(BEHAVIOR.format(rule=rule),
+                                            {"question": case["question"], "answer": scored["text"],
+                                             "cited_documents": [item["document"] for item in scored["citations"]]}, _verdict))
 
     def key_facts(self, case, scored):
         facts = parse_key_facts(case["key_facts"])
@@ -193,7 +203,7 @@ class RouterJudge:
             missing = [fact for fact, found in zip(facts, present) if not found]
             return {"pass": not missing, "detail": f"{len(facts) - len(missing)}/{len(facts)}", "present": present,
                     "reason": f"Missing key fact: {'; '.join(missing)}" if missing else ""}
-        return self._ask(KEY_FACTS, {"question": case["question"], "key_facts": facts, "answer": scored["text"]}, read)
+        return self._vote(lambda: self._ask(KEY_FACTS, {"question": case["question"], "key_facts": facts, "answer": scored["text"]}, read))
 
     def groundedness(self, scored, context, question=""):
         # Failing here would count as a made-up statement in the client report (§3.7), when the fault is ours.
@@ -206,7 +216,7 @@ class RouterJudge:
                            if not _flag(item, "supported") and _counts_against(item["claim"], claims, context)]
             return {"pass": not unsupported,
                     "reason": " ".join(f'The statement "{claim}" is not supported by the retrieved context.' for claim in unsupported)}
-        return self._ask(GROUNDEDNESS, {"question": question, "answer": scored["text"], "retrieved_context": context}, read)
+        return self._vote(lambda: self._ask(GROUNDEDNESS, {"question": question, "answer": scored["text"], "retrieved_context": context}, read))
 
     def restates_intent(self, case, first_turn):
         return self._ask(RESTATES, {"question": case["question"], "first_turn": first_turn["text"]}, lambda reply: _flag(reply, "pass"))
