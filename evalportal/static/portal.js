@@ -112,3 +112,9 @@ document.querySelectorAll("[data-reveal]").forEach(function (box) {
     document.getElementById(box.dataset.reveal).type = box.checked ? "text" : "password";
   });
 });
+
+// Esc closes an open confirm question, like a dialog.
+document.addEventListener("keydown", function (event) {
+  if (event.key !== "Escape") return;
+  document.querySelectorAll("details.confirm[open]").forEach(function (box) { box.open = false; });
+});
