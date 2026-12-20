@@ -5,9 +5,12 @@
 <p class="crumb"><a href="{{ url_for('portal.eval_sets', product=version.product) }}">Eval sets</a> / {{ version.product }} / {{ version.label or version.status }}</p>
 <div class="titlebar">
   <h1>{{ version.product }} eval set {{ version.label or '' }} <span class="b {{ 'ok' if version.status == 'Locked' else 'neu' }}">{{ version.status }}</span></h1>
+  <div class="actions">
+  <a class="btn sec" href="{{ url_for('portal.download_version', version_id=version.id) }}" download>{{ t("Download .xlsx") }}</a>
   {% if version.status == 'Draft' and g.user.role == 'BA' %}
   {{ lock(version, next_label) }}
   {% endif %}
+  </div>
 </div>
 <p class="hint">{{ t("{file} · uploaded by {name} · {rows} rows", file=version.filename, name=version.uploaded_by, rows=cases|length) }}</p>
 <div class="sheet" tabindex="0" role="region" aria-label="{{ t('Cases in this version') }}">

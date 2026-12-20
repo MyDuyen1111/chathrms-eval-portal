@@ -159,3 +159,10 @@ def needs_role(role):
 
 def _temporary_password():
     return secrets.token_urlsafe(12)
+
+
+def _text_cell(ws, row, column, value):
+    # Forced to text: a question like "=HYPERLINK(...)" must stay a string when someone opens the file.
+    cell = ws.cell(row=row, column=column)
+    cell.value = value
+    cell.data_type = "s"

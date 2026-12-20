@@ -10,7 +10,7 @@ from openpyxl import Workbook
 from .. import runner, scoring
 from ..evalset import EXAM_FILE_SETS
 from ..i18n import t
-from .common import _current_judge, _stamp, bp, get_db, needs_role, products
+from .common import _text_cell, _current_judge, _stamp, bp, get_db, needs_role, products
 from .evalsets import _product_arg, _versions
 from .results import _comparable_rows, _is_blind, _previous_official, _versus, load_rows
 from .review import _review_context
@@ -207,13 +207,6 @@ def _report_context(rows):
     for name, group in _groups(rows).items():
         groups.append({"name": name, "rows": group, "passed": (sum(r["judge_pass"] for r in group), len(group))})
     return {"groups": groups, "open_case": request.args.get("case"), "back_chip": request.args.get("chip"), "rule_names": scoring.RULES}
-
-
-def _text_cell(ws, row, column, value):
-    # Forced to text: a question like "=HYPERLINK(...)" must stay a string when someone opens the file.
-    cell = ws.cell(row=row, column=column)
-    cell.value = value
-    cell.data_type = "s"
 
 
 @bp.route("/runs/<int:run_id>/fail-list.xlsx")

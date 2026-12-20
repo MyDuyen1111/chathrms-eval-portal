@@ -514,6 +514,21 @@ class EvalSets(Portal):
         self.assertEqual(self.client("qc.one").get("/eval-sets/version/999").status_code, 404)
         self.assertIn("/login", self.app.test_client().get(f"/eval-sets/version/{version}").headers["Location"])
 
+    def test_a_version_downloads_as_a_workbook_that_uploads_unchanged(self):
+        from evalportal.evalset import content_hash, read_workbook
+        self.upload(self.client("qc.one"))
+        version = self.query("SELECT id FROM versions")[0]["id"]
+        client = self.client("ba.one")
+        self.assertIn(f'href="/eval-sets/version/{version}/golden-set.xlsx"'.encode(), client.get(f"/eval-sets/version/{version}").data)
+        reply = client.get(f"/eval-sets/version/{version}/golden-set.xlsx")
+        self.assertEqual(reply.status_code, 200)
+        self.assertIn("ChatHRMS_golden_set_draft.xlsx", reply.headers["Content-Disposition"])
+        cases, errors = read_workbook(io.BytesIO(reply.data), "ChatHRMS")
+        self.assertEqual(errors, [])
+        saved = [row["content_hash"] for row in self.query("SELECT content_hash FROM cases WHERE version_id=? ORDER BY id", version)]
+        self.assertEqual([content_hash(case) for case in cases], saved)
+        self.assertEqual(client.get("/eval-sets/version/999/golden-set.xlsx").status_code, 404)
+
     def test_ba_can_lock_from_the_view_of_a_draft(self):
         self.upload(self.client("qc.one"))
         version = self.query("SELECT id FROM versions")[0]["id"]

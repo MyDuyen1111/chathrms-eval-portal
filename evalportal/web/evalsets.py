@@ -1,11 +1,13 @@
 """Eval sets: QC uploads a version, BA locks it, everyone can view it."""
+import io
 import json
 
-from flask import abort, g, redirect, render_template, request, url_for
+from flask import abort, g, redirect, render_template, request, send_file, url_for
+from openpyxl import Workbook
 
 from ..evalset import BY_PRODUCT, SHEET_NAMES, content_hash, read_workbook
 from ..i18n import t
-from .common import _stamp, bp, get_db, needs_role, products
+from .common import _stamp, _text_cell, bp, get_db, needs_role, products
 
 
 def _versions(product):
@@ -84,14 +86,38 @@ def lock(version_id):
     return redirect(url_for("portal.eval_sets", product=version["product"], locked=label))
 
 
-@bp.route("/eval-sets/version/<int:version_id>")
-def view_version(version_id):
+def _version_cases(version_id):
     conn = get_db()
     version = conn.execute("SELECT * FROM versions WHERE id=?", (version_id,)).fetchone() or abort(404)
-    # shortcut: shows every row with no paging; real sets are about 140 rows, add paging if one reaches the thousands.
     cases = [json.loads(row["data"]) for row in conn.execute("SELECT data FROM cases WHERE version_id=? ORDER BY id", (version_id,))]
     optional = ["kb"] if any(case.get("kb") for case in cases) else []
     columns = ["id", "set", *BY_PRODUCT[version["product"]], *optional, "question", "topic_group", "expected_behavior", "key_facts",
                "source_document", "location", "approved_by", "leak_strings"]
+    return version, cases, columns
+
+
+@bp.route("/eval-sets/version/<int:version_id>")
+def view_version(version_id):
+    # shortcut: shows every row with no paging; real sets are about 140 rows, add paging if one reaches the thousands.
+    version, cases, columns = _version_cases(version_id)
     return render_template("eval_set_view.html", version=version, cases=cases, columns=columns, sheet_names=SHEET_NAMES,
                            next_label=_next_label(version["product"]))
+
+
+@bp.route("/eval-sets/version/<int:version_id>/golden-set.xlsx")
+def download_version(version_id):
+    """The version as a "Cases" workbook that uploads again unchanged."""
+    version, cases, columns = _version_cases(version_id)
+    book = Workbook()
+    ws = book.active
+    ws.title = "Cases"
+    ws.append([SHEET_NAMES.get(column, column) for column in columns])
+    for line, case in enumerate(cases, start=2):
+        for number, column in enumerate(columns, start=1):
+            _text_cell(ws, line, number, case.get(column, ""))
+    out = io.BytesIO()
+    book.save(out)
+    out.seek(0)
+    name = f"{version['product']}_golden_set_{version['label'] or 'draft'}.xlsx"
+    return send_file(out, as_attachment=True, download_name=name,
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")

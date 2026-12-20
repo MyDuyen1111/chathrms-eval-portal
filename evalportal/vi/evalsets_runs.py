@@ -6,6 +6,7 @@ Milestone and Run type stay English, as the guide names them in its steps ("ch�
 VI = {
     # eval_sets.html, eval_set_view.html
     "Uploading…": "Đang tải lên…",
+    "Download .xlsx": "Tải về .xlsx",
     "{file} · uploaded by {name} · {rows} rows": "{file} · {name} tải lên · {rows} dòng",
     "The file passed and is saved as Draft. Runs can use it after BA locks it.":
         "File đã qua kiểm tra và được lưu ở trạng thái Draft. Run dùng được sau khi BA khoá.",
