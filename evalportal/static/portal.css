@@ -97,8 +97,9 @@ code, .mono, pre { font-family: var(--mono); font-size: 13px; }
 .confirm > summary::-webkit-details-marker { display: none; }
 .confirm form { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; max-width: 320px; margin-top: 8px; padding: 8px 12px; border: 1px solid var(--wrn-line); border-radius: var(--r-sm); background: var(--wrn-bg); }
 /* In the header the question floats under the link instead of pushing the bar open. */
-.top .confirm { position: relative; }
-.top .confirm form { position: absolute; top: calc(100% + 14px); right: 0; z-index: 10; width: 280px; margin: 0; color: var(--ink); font-weight: 400; box-shadow: 0 4px 12px rgba(0, 0, 0, .14); }
+/* Anchored to the bar, not the link: on a phone the link wraps to the left and the box would run off screen. */
+.top { position: relative; }
+.top .confirm form { position: absolute; top: calc(100% + 6px); right: 16px; z-index: 10; width: min(280px, calc(100vw - 32px)); margin: 0; color: var(--ink); font-weight: 400; box-shadow: 0 4px 12px rgba(0, 0, 0, .14); }
 .top .confirm form :focus-visible { outline-color: var(--blue); }
 .confirm span { flex: 1 1 100%; }
 /* Floats over the table, so opening the question does not push the rows down. */
